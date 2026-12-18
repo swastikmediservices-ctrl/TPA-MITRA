@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - TPA Mitra</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar"><div class="sidebar-header"><div style="display:flex; flex-direction:column; align-items:center;"><img src="/images/tpa-mitra-logo.png" alt="TPA Mitra" class="logo" style="height:36px; width:auto;"><div style="font-size:0.55rem; letter-spacing:2px; opacity:0.7; color:#fff; margin-top:2px; font-weight:600;">TPA &bull; HOSPITAL &bull; INSURANCE</div></div></div><nav class="sidebar-nav"></nav></aside>
+        <main class="main-content">
+            <header class="header-bar">
+                <div class="header-title">Analytics &amp; Financial Reports</div>
+                <div class="header-user"><span id="header-user-name" class="font-semibold"></span><button class="btn btn-ghost btn-sm" id="logout-btn">Logout</button></div>
+            </header>
+            <div class="content-area">
+                <div class="card mb-4">
+                    <div class="card-body flex gap-4 align-center">
+                        <div class="field mb-0">
+                            <label>Report Type</label>
+                            <select id="reportType">
+                                <option value="financial">Financial Summary</option>
+                                <option value="by-insurer">By Insurance Company / TPA</option>
+                                <option value="by-doctor">By Treating Doctor</option>
+                            </select>
+                        </div>
+                        <div class="field mb-0"><label>From Date</label><input type="date" id="repFrom"></div>
+                        <div class="field mb-0"><label>To Date</label><input type="date" id="repTo"></div>
+                        <div class="field mb-0" style="align-self: flex-end; display: flex; gap: 8px;">
+                            <button class="btn btn-primary" id="btnRunReport">Generate Report</button>
+                            <button class="btn btn-secondary" id="btnExportReport">⬇️ Export XLSX</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Financial Top KPI Cards -->
+                <div class="grid4 mb-4" id="kpiCards">
+                    <div class="card"><div class="card-body text-center">
+                        <h4 class="text-muted text-sm">Total Billed (₹)</h4>
+                        <div class="text-xl font-bold mt-1" id="kpi-billed">₹0</div>
+                    </div></div>
+                    <div class="card"><div class="card-body text-center">
+                        <h4 class="text-muted text-sm">Approved Amount (₹)</h4>
+                        <div class="text-xl font-bold mt-1 text-success" id="kpi-approved">₹0</div>
+                    </div></div>
+                    <div class="card"><div class="card-body text-center">
+                        <h4 class="text-muted text-sm">Received Amount (₹)</h4>
+                        <div class="text-xl font-bold mt-1 text-success" id="kpi-received">₹0</div>
+                    </div></div>
+                    <div class="card"><div class="card-body text-center">
+                        <h4 class="text-muted text-sm">Outstanding Balance (₹)</h4>
+                        <div class="text-xl font-bold mt-1 text-danger" id="kpi-outstanding">₹0</div>
+                    </div></div>
+                </div>
+
+                <!-- Report Table -->
+                <div class="card">
+                    <div class="card-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <h2 id="reportTitle">Financial Summary Breakdown</h2>
+                        <span id="reportPeriodLabel" class="text-sm text-muted"></span>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table" id="reportTable">
+                            <thead id="reportThead">
+                                <!-- Populated dynamically -->
+                            </thead>
+                            <tbody id="reportTbody">
+                                <tr><td colspan="7" class="text-center text-muted" style="padding: 24px;">Loading report data...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Patient Drill-Down Modal (Doctor / Insurer Wise Selected Period) -->
+    <div class="modal-overlay" id="reportDrillModal">
+        <div class="modal-dialog" style="max-width: 960px; width: 95%;">
+            <div class="modal-header">
+                <div>
+                    <h3 id="drillModalTitle" style="margin: 0;">Patient List</h3>
+                    <div id="drillModalSubtitle" class="text-sm text-muted" style="margin-top: 4px;"></div>
+                </div>
+                <button class="close-btn" id="btnCloseDrillModal" type="button">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="drillSummaryBar" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:13px;"></div>
+                <div class="table-wrapper" style="max-height: 430px; overflow-y: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>IPD No.</th>
+                                <th>UHID</th>
+                                <th>Patient Name</th>
+                                <th>Admission Date</th>
+                                <th>Discharge Date</th>
+                                <th id="drillPartnerColHead">Partner</th>
+                                <th>Bill Amt</th>
+                                <th>Received</th>
+                                <th>Status</th>
+                                <th>Folder</th>
+                            </tr>
+                        </thead>
+                        <tbody id="drillModalTbody">
+                            <tr><td colspan="11" class="text-center text-muted" style="padding:20px;">Loading patients...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .drill-link {
+            background: none;
+            border: none;
+            padding: 0;
+            color: var(--primary, #1d4ed8);
+            font-weight: 600;
+            font-size: inherit;
+            cursor: pointer;
+            text-align: left;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+        .drill-link:hover { color: #1e3a8a; }
+    </style>
+
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        let currentReportFrom = '';
+        let currentReportTo = '';
+        let currentDisplayFrom = '';
+        let currentDisplayTo = '';
+
+        function normalizeReportDateInput(val) {
+            const raw = String(val || '').trim();
+            if (!raw) return '';
+            if (typeof window.parseAndNormalizeDate === 'function') {
+                return window.parseAndNormalizeDate(raw) || raw;
+            }
+            const m = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+            if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+            return raw;
+        }
+
+        function escapeHtml(val) {
+            return String(val == null ? '' : val)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatPeriodLabel(from, to) {
+            if (from && to) return `Period: ${from} to ${to}`;
+            if (from) return `Period: From ${from}`;
+            if (to) return `Period: Up to ${to}`;
+            return 'Period: All Dates';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadReport();
+
+            document.getElementById('btnRunReport').addEventListener('click', loadReport);
+            document.getElementById('reportType').addEventListener('change', loadReport);
+            document.getElementById('repFrom').addEventListener('change', loadReport);
+            document.getElementById('repTo').addEventListener('change', loadReport);
+
+            document.getElementById('btnCloseDrillModal').addEventListener('click', () => {
+                document.getElementById('reportDrillModal').classList.remove('active');
+            });
+            document.getElementById('reportDrillModal').addEventListener('click', (e) => {
+                if (e.target.id === 'reportDrillModal') {
+                    document.getElementById('reportDrillModal').classList.remove('active');
+                }
+            });
+
+            document.getElementById('reportTbody').addEventListener('click', (e) => {
+                const btn = e.target.closest('.drill-link');
+                if (!btn) return;
+                openDrillDownPatients({
+                    kind: btn.getAttribute('data-kind'),
+                    id: btn.getAttribute('data-id'),
+                    name: btn.getAttribute('data-name')
+                });
+            });
+
+            document.getElementById('btnExportReport').addEventListener('click', () => {
+                const type = document.getElementById('reportType').value;
+                const from = normalizeReportDateInput(document.getElementById('repFrom').value);
+                const to = normalizeReportDateInput(document.getElementById('repTo').value);
+                window.location.href = `/api/reports/export?type=${encodeURIComponent(type)}&date_from=${encodeURIComponent(from)}&date_to=${encodeURIComponent(to)}`;
+            });
+        });
+
+        async function openDrillDownPatients({ kind, id, name }) {
+            if (!id) return;
+            const modal = document.getElementById('reportDrillModal');
+            const titleEl = document.getElementById('drillModalTitle');
+            const subEl = document.getElementById('drillModalSubtitle');
+            const summaryEl = document.getElementById('drillSummaryBar');
+            const tbodyEl = document.getElementById('drillModalTbody');
+            const partnerHead = document.getElementById('drillPartnerColHead');
+
+            const periodText = formatPeriodLabel(currentDisplayFrom || currentReportFrom, currentDisplayTo || currentReportTo);
+            titleEl.textContent = `Patients — ${name}`;
+            subEl.textContent = `${kind === 'doctor' ? 'Treating Doctor' : 'Insurance Company / TPA'} • ${periodText}`;
+            partnerHead.textContent = kind === 'doctor' ? 'Insurance / TPA' : 'Treating Doctor';
+            summaryEl.innerHTML = '<span>Loading summary...</span>';
+            tbodyEl.innerHTML = '<tr><td colspan="11" class="text-center text-muted" style="padding:20px;">Loading patient records...</td></tr>';
+            modal.classList.add('active');
+
+            try {
+                const params = { date_from: currentReportFrom, date_to: currentReportTo };
+                if (kind === 'doctor') params.doctor_id = id;
+                else params.insurer_id = id;
+
+                const res = await apiGet('/reports/patients', params);
+                const rows = (res && res.data) ? res.data : [];
+                const totals = (res && res.totals) ? res.totals : { totalCases: rows.length, totalBill: 0, totalApproved: 0, totalReceived: 0, totalOutstanding: 0 };
+
+                summaryEl.innerHTML = `
+                    <span><b>Cases:</b> ${totals.totalCases}</span>
+                    <span><b>Billed:</b> ${formatINR(totals.totalBill)}</span>
+                    <span><b>Approved:</b> <span class="text-success font-semibold">${formatINR(totals.totalApproved)}</span></span>
+                    <span><b>Received:</b> <span class="text-success font-semibold">${formatINR(totals.totalReceived)}</span></span>
+                    <span><b>Outstanding:</b> <span class="text-danger font-semibold">${formatINR(totals.totalOutstanding)}</span></span>
+                `;
+
+                if (rows.length === 0) {
+                    tbodyEl.innerHTML = '<tr><td colspan="11" class="text-center text-muted" style="padding:24px;">No patient records found for this selection in the chosen period.</td></tr>';
+                    return;
+                }
+
+                tbodyEl.innerHTML = rows.map((r, idx) => `
+                    <tr>
+                        <td>${idx + 1}</td>
+                        <td class="font-mono">${escapeHtml(r.ipd_number)}</td>
+                        <td class="font-mono">${escapeHtml(r.uhid)}</td>
+                        <td class="font-semibold">${escapeHtml(r.patient_name)}</td>
+                        <td>${escapeHtml(r.admission_date || '-')}</td>
+                        <td>${escapeHtml(r.discharge_date || '-')}</td>
+                        <td>${escapeHtml(kind === 'doctor' ? r.insurer_name : r.doctor_name)}</td>
+                        <td class="font-mono">${formatINR(r.bill_amount)}</td>
+                        <td class="font-mono text-success">${formatINR(r.received_amount)}</td>
+                        <td><span class="badge">${escapeHtml(r.current_status)}</span></td>
+                        <td><a href="patient-folder.html?id=${encodeURIComponent(r.admission_id)}" class="btn btn-sm btn-secondary" style="text-decoration:none; white-space:nowrap;">Open &rarr;</a></td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error('Drill-down load failed:', err);
+                summaryEl.innerHTML = '';
+                tbodyEl.innerHTML = '<tr><td colspan="11" class="text-center text-danger" style="padding:20px;">Failed to load patient records.</td></tr>';
+            }
+        }
+
+        async function loadReport() {
+            const type = document.getElementById('reportType').value;
+            const rawFrom = (document.getElementById('repFrom').value || '').trim();
+            const rawTo = (document.getElementById('repTo').value || '').trim();
+            const from = normalizeReportDateInput(rawFrom);
+            const to = normalizeReportDateInput(rawTo);
+            currentReportFrom = from;
+            currentReportTo = to;
+            currentDisplayFrom = rawFrom;
+            currentDisplayTo = rawTo;
+
+            const thead = document.getElementById('reportThead');
+            const tbody = document.getElementById('reportTbody');
+            const title = document.getElementById('reportTitle');
+            const periodLabel = document.getElementById('reportPeriodLabel');
+            const kpiCards = document.getElementById('kpiCards');
+            if (periodLabel) periodLabel.textContent = formatPeriodLabel(rawFrom || from, rawTo || to);
+
+            try {
+                if (type === 'financial') {
+                    title.textContent = 'Consolidated Financial Performance';
+                    kpiCards.style.display = 'grid';
+
+                    const res = await apiGet('/reports/financial', { date_from: from, date_to: to });
+                    const d = (res && res.data) ? res.data : {};
+
+                    document.getElementById('kpi-billed').textContent = formatINR(d.total_bill || 0);
+                    document.getElementById('kpi-approved').textContent = formatINR(d.total_approved || 0);
+                    document.getElementById('kpi-received').textContent = formatINR(d.total_received || 0);
+                    document.getElementById('kpi-outstanding').textContent = formatINR(d.outstanding || 0);
+
+                    thead.innerHTML = `
+                        <tr>
+                            <th>Financial Metric</th>
+                            <th>Total Amount (INR)</th>
+                            <th>Description</th>
+                        </tr>
+                    `;
+                    tbody.innerHTML = `
+                        <tr><td class="font-semibold">Total Hospital Admissions Processed</td><td class="font-bold">${d.total_admissions || 0} Cases</td><td>All patient admission records</td></tr>
+                        <tr><td class="font-semibold">Total Gross Hospital Billing</td><td class="font-bold font-mono">${formatINR(d.total_bill)}</td><td>Sum of final bills / expected expenses</td></tr>
+                        <tr><td class="font-semibold">Total TPA / Insurer Approved Amount</td><td class="font-bold text-success font-mono">${formatINR(d.total_approved)}</td><td>Approved amount from cashless settlement papers</td></tr>
+                        <tr><td class="font-semibold">Total Bank Payment Receipts</td><td class="font-bold text-success font-mono">${formatINR(d.total_received)}</td><td>Actual net payment received in hospital bank account</td></tr>
+                        <tr><td class="font-semibold">Total Tax Deducted at Source (TDS)</td><td class="font-bold font-mono">${formatINR(d.total_tds)}</td><td>TDS certificates withheld by TPAs</td></tr>
+                        <tr><td class="font-semibold">Total Deductions / Disallowed Charges</td><td class="font-bold text-danger font-mono">${formatINR(d.total_deduction)}</td><td>Medical non-payable co-pays or disallowed items</td></tr>
+                        <tr class="row-yellow"><td class="font-bold">Total Outstanding Pending Collection</td><td class="font-bold text-danger font-mono">${formatINR(d.outstanding)}</td><td>Unreceived approved balance across active cases</td></tr>
+                    `;
+
+                } else if (type === 'by-insurer') {
+                    title.textContent = 'Claims Performance by Insurance Company / TPA';
+                    kpiCards.style.display = 'none';
+
+                    const res = await apiGet('/reports/by-insurer', { date_from: from, date_to: to });
+                    const list = (res && res.data) ? res.data : [];
+
+                    thead.innerHTML = `
+                        <tr>
+                            <th>Insurance / TPA Company (Click name for patients)</th>
+                            <th>Type</th>
+                            <th>Total Cases</th>
+                            <th>Total Billed</th>
+                            <th>Approved Amount</th>
+                            <th>Received Amount</th>
+                            <th>Outstanding</th>
+                        </tr>
+                    `;
+
+                    if (list.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted" style="padding: 24px;">No claims recorded for any insurer in this period.</td></tr>';
+                        return;
+                    }
+
+                    tbody.innerHTML = list.map(r => `
+                        <tr>
+                            <td><button type="button" class="drill-link" data-kind="insurer" data-id="${escapeHtml(r.insurer_id)}" data-name="${escapeHtml(r.insurer_name)}" title="Click to view patients for selected period">${escapeHtml(r.insurer_name)}</button></td>
+                            <td>${escapeHtml(r.insurer_type || 'Insurance')}</td>
+                            <td class="font-bold">${r.total_cases}</td>
+                            <td class="font-mono">${formatINR(r.total_bill)}</td>
+                            <td class="text-success font-mono">${formatINR(r.approved_amount)}</td>
+                            <td class="text-success font-mono">${formatINR(r.received_amount)}</td>
+                            <td class="${r.outstanding_amount > 0 ? 'text-danger font-bold' : 'text-muted'} font-mono">${formatINR(r.outstanding_amount)}</td>
+                        </tr>
+                    `).join('');
+
+                } else if (type === 'by-doctor') {
+                    title.textContent = 'Admission Volume & Revenue by Treating Doctor';
+                    kpiCards.style.display = 'none';
+
+                    const res = await apiGet('/reports/by-doctor', { date_from: from, date_to: to });
+                    const list = (res && res.data) ? res.data : [];
+
+                    thead.innerHTML = `
+                        <tr>
+                            <th>Treating Doctor (Click name for patients)</th>
+                            <th>Qualification</th>
+                            <th>Total Patient Admissions</th>
+                            <th>Total Revenue Generated</th>
+                        </tr>
+                    `;
+
+                    if (list.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted" style="padding: 24px;">No doctor admissions recorded in this period.</td></tr>';
+                        return;
+                    }
+
+                    tbody.innerHTML = list.map(d => `
+                        <tr>
+                            <td><button type="button" class="drill-link" data-kind="doctor" data-id="${escapeHtml(d.doctor_id)}" data-name="${escapeHtml(d.doctor_name)}" title="Click to view patients for selected period">${escapeHtml(d.doctor_name)}</button></td>
+                            <td>${escapeHtml(d.qualification || 'MBBS')}</td>
+                            <td class="font-bold">${d.total_cases}</td>
+                            <td class="font-bold font-mono">${formatINR(d.total_bill)}</td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (err) {
+                console.error('Failed to load report:', err);
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger" style="padding: 24px;">Error generating report.</td></tr>';
+            }
+        }
+    </script>
+</body>
+</html>

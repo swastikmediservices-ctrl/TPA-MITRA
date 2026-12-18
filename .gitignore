@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Runtime & Persistent Tenant Data (DB, Keys, Patient Files, Backups)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.key
+dev_console.json
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Build & Logs
+dist/
+build/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local Scratch / Tests
+scratch/
+test_*.js
+verify_*.js
