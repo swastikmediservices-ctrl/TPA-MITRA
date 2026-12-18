@@ -151,15 +151,9 @@ router.get('/by-doctor', (req, res) => {
   res.json({ success: true, data });
 });
 
-// 4b. Drill-down: Patients by Doctor or Insurer for Selected Period (tenant-isolated)
-router.get('/patients', (req, res) => {
-  const { doctor_id, insurer_id, date_from, date_to } = req.query;
-  if (!doctor_id && !insurer_id) {
-    return res.status(400).json({ success: false, error: 'doctor_id or insurer_id is required' });
-  }
-
+function fetchDrillDownPatients(hospitalId, { doctor_id, insurer_id, date_from, date_to }) {
   const where = ['a.hospital_id = ?'];
-  const params = [req.tenantId];
+  const params = [hospitalId];
 
   const normFrom = date_from ? db.normalizeDate(date_from) : null;
   const normTo = date_to ? db.normalizeDate(date_to) : null;
@@ -216,7 +210,104 @@ router.get('/patients', (req, res) => {
     return acc;
   }, { totalCases: 0, totalBill: 0, totalApproved: 0, totalReceived: 0, totalOutstanding: 0 });
 
-  res.json({ success: true, data: formatted, totals });
+  return { data: formatted, totals, normFrom, normTo };
+}
+
+// 4b. Drill-down: Patients by Doctor or Insurer for Selected Period (tenant-isolated)
+router.get('/patients', (req, res) => {
+  const { doctor_id, insurer_id, date_from, date_to } = req.query;
+  if (!doctor_id && !insurer_id) {
+    return res.status(400).json({ success: false, error: 'doctor_id or insurer_id is required' });
+  }
+  const result = fetchDrillDownPatients(req.tenantId, { doctor_id, insurer_id, date_from, date_to });
+  res.json({ success: true, data: result.data, totals: result.totals });
+});
+
+// 4c. Drill-down Export (XLSX / CSV) for Doctor or Insurer selected period
+router.get('/patients/export', async (req, res) => {
+  try {
+    const { doctor_id, insurer_id, date_from, date_to, format } = req.query;
+    if (!doctor_id && !insurer_id) {
+      return res.status(400).json({ success: false, error: 'doctor_id or insurer_id is required' });
+    }
+
+    const result = fetchDrillDownPatients(req.tenantId, { doctor_id, insurer_id, date_from, date_to });
+    const rows = result.data;
+    const entityLabel = doctor_id
+      ? (db.get('SELECT name FROM doctors WHERE doctor_id = ? AND hospital_id = ?', doctor_id, req.tenantId)?.name || 'Doctor')
+      : (db.get('SELECT name FROM insurers WHERE insurer_id = ? AND (hospital_id IS NULL OR hospital_id = ?)', insurer_id, req.tenantId)?.name || 'Insurer');
+    const safeName = entityLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    const workbook = new excel.Workbook();
+    const worksheet = workbook.addWorksheet('Patients Report');
+
+    worksheet.columns = [
+      { header: 'Sr No', key: 'sr', width: 8 },
+      { header: 'IPD Number', key: 'ipd_number', width: 16 },
+      { header: 'UHID', key: 'uhid', width: 16 },
+      { header: 'Patient Name', key: 'patient_name', width: 26 },
+      { header: 'Contact', key: 'contact', width: 15 },
+      { header: 'Admission Date', key: 'admission_date', width: 16 },
+      { header: 'Discharge Date', key: 'discharge_date', width: 16 },
+      { header: doctor_id ? 'Insurance / TPA' : 'Treating Doctor', key: 'partner_name', width: 28 },
+      { header: 'Claim Number', key: 'claim_number', width: 18 },
+      { header: 'Total Bill (INR)', key: 'bill_amount', width: 16 },
+      { header: 'Approved (INR)', key: 'approved_amount', width: 16 },
+      { header: 'Received (INR)', key: 'received_amount', width: 16 },
+      { header: 'Outstanding (INR)', key: 'outstanding_amount', width: 18 },
+      { header: 'Current Status', key: 'current_status', width: 22 }
+    ];
+
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF5' } };
+
+    rows.forEach((r, idx) => {
+      worksheet.addRow({
+        sr: idx + 1,
+        ipd_number: r.ipd_number || '-',
+        uhid: r.uhid || '-',
+        patient_name: r.patient_name || '-',
+        contact: r.contact || '-',
+        admission_date: r.admission_date || '-',
+        discharge_date: r.discharge_date || '-',
+        partner_name: doctor_id ? (r.insurer_name || '-') : (r.doctor_name || '-'),
+        claim_number: r.claim_number || '-',
+        bill_amount: r.bill_amount || 0,
+        approved_amount: r.approved_amount || 0,
+        received_amount: r.received_amount || 0,
+        outstanding_amount: r.outstanding_amount || 0,
+        current_status: r.current_status || '-'
+      });
+    });
+
+    if (rows.length > 0) {
+      const totalRow = worksheet.addRow({
+        sr: '',
+        ipd_number: 'TOTAL',
+        uhid: `${result.totals.totalCases} Cases`,
+        patient_name: `${entityLabel}${result.normFrom || result.normTo ? ` (${result.normFrom || '...'} to ${result.normTo || '...'})` : ''}`,
+        bill_amount: result.totals.totalBill,
+        approved_amount: result.totals.totalApproved,
+        received_amount: result.totals.totalReceived,
+        outstanding_amount: result.totals.totalOutstanding
+      });
+      totalRow.font = { bold: true };
+    }
+
+    if (format === 'csv') {
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="patients_${safeName}.csv"`);
+      await workbook.csv.write(res);
+    } else {
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="patients_${safeName}.xlsx"`);
+      await workbook.xlsx.write(res);
+    }
+    res.end();
+  } catch (error) {
+    console.error('Drill-down export error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
 });
 
 // 5. Financial Summary Report
