@@ -167,7 +167,7 @@ function renderSidebar(role) {
         { path: '/reports.html', name: 'Reports', icon: '📈' },
     ];
 
-    if (role === 'ADMIN') {
+    if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
         navItems.push({ path: '/admin/index.html', name: 'Admin Panel', icon: '⚙️' });
         navItems.push({ path: '/settings.html', name: 'System Settings', icon: '&#9881;' });
     }
@@ -216,9 +216,17 @@ async function loadPendingBadges() {
 }
 
 function setupHeader(user) {
+    if (user && user.hospital_name) {
+        localStorage.setItem('hospitalName', user.hospital_name);
+    }
+    if (user && user.hospital_id) {
+        localStorage.setItem('hospitalId', user.hospital_id);
+    }
     const userDisplay = document.getElementById('header-user-name');
     if (userDisplay) {
-        userDisplay.textContent = (user && user.full_name) || localStorage.getItem('userFullName') || 'User';
+        const nameTxt = (user && user.full_name) || localStorage.getItem('userFullName') || 'User';
+        const hospTxt = (user && user.hospital_name) || localStorage.getItem('hospitalName') || '';
+        userDisplay.textContent = hospTxt ? `${nameTxt} • ${hospTxt}` : nameTxt;
     }
 
     const logoutBtn = document.getElementById('logout-btn');

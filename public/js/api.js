@@ -721,6 +721,11 @@ async function apiFetch(endpoint, options = {}) {
             }
             return response;
         }
+        if (response.status === 402) {
+            const hId = localStorage.getItem('hospitalId');
+            window.location.href = hId ? `/activation.html?hospitalId=${encodeURIComponent(hId)}` : '/activation.html';
+            return response;
+        }
         if (response.status === 403) {
             showToast('You do not have permission for this action.', 'error');
             return response;
